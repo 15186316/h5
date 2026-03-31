@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>广告落地页</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --button: #111827;
+      --button-text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top, #ffffff 0%, #f3f4f6 45%, #e5e7eb 100%);
+      color: var(--text);
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fafafa;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #d1d5db;
+    }
+
+    .content {
+      padding: 28px 22px 24px;
+      text-align: center;
+    }
+
+    .icon-wrap {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 30px;
+      font-weight: bold;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.3;
+    }
+
+    .subtext {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .code {
+      margin: 18px auto 0;
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .footnote {
+      margin-top: 22px;
+      color: #9ca3af;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar">
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+    </div>
+
+    <div class="content">
+      <div class="icon-wrap">!</div>
+      <h1>广告内容加载失败</h1>
+      <p class="subtext">
+        当前网络环境不稳定，广告素材暂时无法展示。请稍后重试，或刷新页面重新加载资源。
+      </p>
+      <div class="code">ERROR_CODE: AD_LOAD_TIMEOUT</div>
+      <div class="footnote">如果问题持续存在，请稍后再次访问。</div>
+    </div>
+  </div>
+
+  <script>
+    /*
+      ==========================================
+      广告落地页访客信息采集逻辑说明
+      ==========================================
+      1. 页面每加载一次，就采集当前浏览器可直接读取的访客环境信息。
+      2. 所有数据都保存在 localStorage 中。
+      3. 只保存最近一次访问记录。
+
+      注意：
+      - localStorage 是浏览器本地存储，只能记录当前浏览器里的访问数据。
+      - 纯静态页面无法直接拿到真实 IP、手机号、邮箱等敏感身份信息。
+      - 当前实现适合静态页面演示“进入页面时浏览器携带了哪些前端可读信息”。
+    */
+
+    (function () {
+      // 定义 localStorage 键名，便于 index.html 和 stats.html 共用。
+      var VISIT_COUNT_KEY = 'ad_demo_visit_count';
+      var UNIQUE_VISITOR_COUNT_KEY = 'ad_demo_unique_visitor_count';
+      var VISITOR_FINGERPRINTS_KEY = 'ad_demo_visitor_fingerprints';
+      var LAST_VISIT_KEY = 'ad_demo_last_visit';
+
+      /*
+        从 localStorage 中读取数字。
+        如果值为空或不是有效数字，则返回 0。
+      */
+      function getNumberFromStorage(key) {
+        var value = localStorage.getItem(key);
+        var numberValue = Number(value);
+        return Number.isFinite(numberValue) ? numberValue : 0;
+      }
+
+      /*
+        从 localStorage 中解析 JSON。
+        如果没有数据或解析失败，则返回默认值。
+      */
+      function getJsonFromStorage(key, fallbackValue) {
+        var value = localStorage.getItem(key);
+        if (!value) {
+          return fallbackValue;
+        }
+
+        try {
+          return JSON.parse(value);
+        } catch (error) {
+          return fallbackValue;
+        }
+      }
+
+      /*
+        基于多个浏览器环境字段生成一个弱标识。
+        这不是精确身份，只用于当前静态页面内做“估算独立访客数”。
+      */
+      function buildVisitorFingerprint() {
+        return [
+          navigator.userAgent || '',
+          navigator.language || '',
+          navigator.platform || '',
+          screen.width + 'x' + screen.height,
+          window.innerWidth + 'x' + window.innerHeight,
+          Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+          navigator.cookieEnabled ? 'cookie_on' : 'cookie_off',
+          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
+        ].join('|');
+      }
+
+      // 读取当前地址中的查询参数，便于识别广告投放来源、活动参数等。
+      var searchParams = new URLSearchParams(window.location.search);
+
+      /*
+        构建本次访问记录。
+        这里采集的是浏览器前端能直接读取的环境信息。
+      */
+      var visitRecord = {
+        visitTime: new Date().toISOString(),
+        pageTitle: document.title,
+        url: window.location.href,
+        path: window.location.pathname,
+        query: window.location.search,
+        referrer: document.referrer || '直接访问',
+        userAgent: navigator.userAgent,
+        language: navigator.language || '未知',
+        platform: navigator.platform || '未知',
+        cookieEnabled: navigator.cookieEnabled,
+        screenSize: screen.width + ' x ' + screen.height,
+        viewportSize: window.innerWidth + ' x ' + window.innerHeight,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '未知',
+        isMobile: /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),
+        online: navigator.onLine,
+        utmSource: searchParams.get('utm_source') || '',
+        utmMedium: searchParams.get('utm_medium') || '',
+        utmCampaign: searchParams.get('utm_campaign') || '',
+        utmContent: searchParams.get('utm_content') || '',
+        utmTerm: searchParams.get('utm_term') || ''
+      };
+
+      // 累计总访问次数，表示当前浏览器中 index 页面被打开了多少次。
+      var currentVisitCount = getNumberFromStorage(VISIT_COUNT_KEY);
+      var nextVisitCount = currentVisitCount + 1;
+      localStorage.setItem(VISIT_COUNT_KEY, String(nextVisitCount));
+
+      /*
+        估算独立访客数：
+        - 使用多个字段组合成 fingerprint
+        - 如果这个 fingerprint 首次出现，则 UV +1
+        - 同一个浏览器刷新页面时，因为 fingerprint 已存在，不会重复计数
+      */
+      var visitorFingerprint = buildVisitorFingerprint();
+      var knownFingerprints = getJsonFromStorage(VISITOR_FINGERPRINTS_KEY, []);
+      if (knownFingerprints.indexOf(visitorFingerprint) === -1) {
+        knownFingerprints.push(visitorFingerprint);
+        localStorage.setItem(VISITOR_FINGERPRINTS_KEY, JSON.stringify(knownFingerprints));
+
+        var currentUniqueVisitorCount = getNumberFromStorage(UNIQUE_VISITOR_COUNT_KEY);
+        var nextUniqueVisitorCount = currentUniqueVisitorCount + 1;
+        localStorage.setItem(UNIQUE_VISITOR_COUNT_KEY, String(nextUniqueVisitorCount));
+      }
+
+      // 只保存最近一次访问记录，不保留历史记录。
+      localStorage.setItem(LAST_VISIT_KEY, JSON.stringify(visitRecord));
+
+      // 可选：在控制台输出当前统计结果，方便调试。
+      console.log('访客信息采集完成');
+      console.log('visit_count:', localStorage.getItem(VISIT_COUNT_KEY));
+      console.log('unique_visitor_count:', localStorage.getItem(UNIQUE_VISITOR_COUNT_KEY));
+      console.log('last_visit:', visitRecord);
+    })();
+  </script>
+</body>
+</html>
